@@ -206,11 +206,14 @@ function drawScroll(sc,header){if(sc.sy>0){ctx.fillStyle='rgba(32,42,110,.96)';c
   rr(W-60,ty+(th-th*vis)*(sc.sy/sc.max),8,th*vis,4);ctx.fillStyle='#fff';ctx.fill();}
 function Menu(){
   const btns=CATS.map((c,i)=>Btn(c.title,()=>{curCat=i;go(CatMenu(i));},c.color,c.emoji));
-  const sc=Scroller();
-  return{sc,update(dt){grid(btns,Math.max(H*.25,head().y0),sc);updScroll(sc,dt);updBtns(btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<H),dt);},click(x,y){if(!clickScroll(sc,x,y))clickBtns(btns,x,y);},
+  const vb=Btn('',nextView,'#334155');const sc=Scroller();
+  return{sc,update(dt){grid(btns,Math.max(H*.25,head().y0),sc);updScroll(sc,dt);vb.x=14;vb.y=14;vb.w=Math.min(250,W*.42);vb.h=52;vb.label=VIEWS.find(v=>v[0]===VIEW)[1];
+      updBtns([...(IN.mode==='cam'?[vb]:[]),...btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<H)],dt);},
+    click(x,y){if(IN.mode==='cam'&&x>vb.x&&x<vb.x+vb.w&&y>vb.y&&y<vb.y+vb.h){nextView();return;}if(!clickScroll(sc,x,y))clickBtns(btns,x,y);},
     draw(){btns.forEach(drawBtn);CATS.forEach((c,i)=>txt(`게임 ${c.games.length}개`,btns[i].x+btns[i].w/2,btns[i].y+22,16,'#fff','center',true,800));
-      drawScroll(sc,()=>{const h=head();txt('🌱 쑥쑥 무브',W/2,h.ty-(W<700?40:0),S()*.085,'#fff');
-        txt(IN.mode==='cam'?'고르고 싶은 곳 위에 손을 1.5초 올려요!':'고르고 싶은 곳을 눌러요!',W/2,h.sy,S()*.04,'#ffe066');});}};
+      drawScroll(sc,()=>{const h=head();txt('🌱 쑥쑥 무브',W/2,h.ty,S()*.085,'#fff');
+        txt(IN.mode==='cam'?'고르고 싶은 곳 위에 손을 1.5초 올려요!':'고르고 싶은 곳을 눌러요!',W/2,h.sy,S()*.04,'#ffe066');
+        if(IN.mode==='cam')drawBtn(vb);});}};
 }
 function CatMenu(ci){
   const C=CATS[ci];let toast=0;
@@ -614,6 +617,17 @@ function MemoryGame(){
   return g;
 }
 
+/* 카메라 속 내 모습 표시: 흐리게(기본) / 끄기 / 선명 */
+const VIEWS=[['blur','👤 내 모습: 흐리게'],['off','🙈 내 모습: 끄기'],['clear','📷 내 모습: 선명']];
+let VIEW=(()=>{try{return localStorage.getItem('ssuk_view')||'blur';}catch(e){return 'blur';}})();
+const small=document.createElement('canvas'),sctx=small.getContext('2d');
+function drawCam(){const B=vbox();ctx.save();ctx.translate(W,0);ctx.scale(-1,1);
+  if(VIEW==='blur'){/* 아주 작게 줄였다가 크게 늘려서 뿌옇게 */const vw=video.videoWidth||640,vh=video.videoHeight||480;small.width=24;small.height=Math.max(1,Math.round(24*vh/vw));
+    sctx.drawImage(video,0,0,small.width,small.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.globalAlpha=.22;ctx.drawImage(small,B.ox,B.oy,B.dw,B.dh);}
+  else{ctx.globalAlpha=.35;ctx.drawImage(video,B.ox,B.oy,B.dw,B.dh);}
+  ctx.restore();}
+function nextView(){const i=VIEWS.findIndex(v=>v[0]===VIEW);VIEW=VIEWS[(i+1)%VIEWS.length][0];try{localStorage.setItem('ssuk_view',VIEW);}catch(e){}}
+
 /* ---------- 메인 루프 ---------- */
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
 let last=performance.now();
@@ -622,7 +636,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000)||.016;last=now;
     const d=Math.hypot(mouse.x-lastMouse.x,mouse.y-lastMouse.y)/H/dt;IN.moveRate=IN.moveRate*.85+d*.15;lastMouse.x=mouse.x;lastMouse.y=mouse.y;IN.bodyX=mouse.x>-900?mouse.x:null;}
   trails=trails.map(t=>(t||[]).filter(p=>now-p.t<250));
   const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2b3a8c');bg.addColorStop(1,'#120f33');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-  if(IN.mode==='cam'&&video.readyState>=2){ctx.save();ctx.globalAlpha=.35;ctx.translate(W,0);ctx.scale(-1,1);const B=vbox();ctx.drawImage(video,B.ox,B.oy,B.dw,B.dh);ctx.restore();}
+  if(IN.mode==='cam'&&video.readyState>=2&&VIEW!=='off')drawCam();
   if(scene){scene.update(dt);if(scene.draw)scene.draw(dt);}
   if(IN.mode==='cam'&&IN.lm){const P=IN.lm;ctx.strokeStyle='rgba(120,220,255,.75)';ctx.lineWidth=6;ctx.lineCap='round';
     for(const[a,b]of BONES){if(P[a].v<.4||P[b].v<.4)continue;ctx.beginPath();ctx.moveTo(P[a].x,P[a].y);ctx.lineTo(P[b].x,P[b].y);ctx.stroke();}
