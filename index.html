@@ -180,35 +180,37 @@ const CATS=[
 function grid(btns,y0,sc){const n=btns.length,land=W>H*1.2,cols=land?(n<=4?n:Math.ceil(n/2)):2,rows=Math.ceil(n/cols),gap=S()*.035;
   const lay=side=>{let bw=(W*.92-side-gap*(cols-1))/cols,bh=Math.min(bw*1.05,Math.max((H-y0-16-gap*(rows-1))/rows,150));bw=Math.min(bw,bh*1.3);
     return{bw,bh,side,ov:y0+rows*(bh+gap)-gap+16-H};};
-  let L=lay(0);if(L.ov>30&&IN.mode==='cam')L=lay(112);
+  let L=lay(0);
   const{bw,bh}=L,side=L.side&&L.ov>0?L.side:0,tw=cols*bw+(cols-1)*gap,x0=(W-side-tw)/2;
-  sc.y0=y0;sc.arrows=side>0;sc.max=L.ov>30||side?Math.max(0,L.ov):0;sc.sy=clamp(sc.sy,0,sc.max);
+  sc.y0=y0;sc.arrows=false;sc.max=L.ov>8?L.ov+(IN.mode==='cam'?H*.16:0):0;sc.sy=clamp(sc.sy,0,sc.max);
   btns.forEach((b,i)=>{b.x=x0+(i%cols)*(bw+gap);b.y=y0+Math.floor(i/cols)*(bh+gap)-sc.sy;b.w=bw;b.h=bh;});}
 /* 메뉴 스크롤: 터치 드래그·마우스 휠·▲▼ 버튼(손을 올리면 계속 내려감) */
 function head(){const narrow=W<700,ts=S()*(narrow?.075:.07),ty=narrow?118:Math.max(52,H*.09),sy=ty+ts*1.05;return{ts,ty,sy,y0:sy+S()*.06};}
 function Scroller(){return{sy:0,max:0,y0:0,up:{t:0},down:{t:0}};}
 function scrollBtns(sc){sc.up.x=sc.down.x=W-100;sc.up.w=sc.down.w=88;sc.up.h=sc.down.h=96;sc.up.y=Math.max(sc.y0,H*.3);sc.down.y=H-120;}
-function updScroll(sc,dt){if(sc.max<=0||IN.mode!=='cam')return;
-  /* 손 스와이프: 손을 빠르게 위로 올리면 아래 내용이, 아래로 내리면 위 내용이 보여요 */
-  sc.cool=Math.max(0,(sc.cool||0)-dt);
-  for(const h of IN.hands){if(!sc.cool&&Math.abs(h.vy)>H*1.6&&Math.abs(h.vy)>Math.abs(h.vx)*2&&h.y>sc.y0){sc.vel=-Math.sign(h.vy)*H*1.4;sc.cool=.5;}}
-  if(sc.vel){sc.sy=clamp(sc.sy+sc.vel*dt,0,sc.max);sc.vel*=Math.pow(.04,dt);if(Math.abs(sc.vel)<20)sc.vel=0;}
-  if(!sc.arrows)return;scrollBtns(sc);
-  for(const[b,d]of[[sc.up,-1],[sc.down,1]]){const on=IN.hands.some(h=>h.x>b.x&&h.x<b.x+b.w&&h.y>b.y&&h.y<b.y+b.h);b.t=on?b.t+dt:0;if(b.t>.3)sc.sy=clamp(sc.sy+d*H*.55*dt,0,sc.max);}}
-function clickScroll(sc,x,y){if(sc.max<=0||!sc.arrows)return false;for(const[b,d]of[[sc.up,-1],[sc.down,1]])if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){sc.sy=clamp(sc.sy+d*H*.45,0,sc.max);return true;}return false;}
-function drawScroll(sc,header){if(sc.sy>0){ctx.fillStyle='rgba(32,42,110,.96)';ctx.fillRect(0,0,W,sc.y0-10);}header();
+function updScroll(sc,dt){sc.active=false;sc.zone=0;if(sc.max<=0||IN.mode!=='cam'){sc.zt=0;return;}
+  /* ① 손 대고 있기: 화면 아래 띠에 손 → 내려가요 / 머리 위(화면 위쪽)로 손 → 올라가요 */
+  const down=sc.sy<sc.max&&IN.hands.some(h=>h.y>H*.84),up=sc.sy>0&&IN.hands.some(h=>h.y<sc.y0-4&&h.x>W*.3&&h.x<W-100);
+  sc.zone=down?1:up?-1:0;sc.zt=sc.zone?(sc.zt||0)+dt:0;
+  if(sc.zone){sc.active=true;if(sc.zt>.35)sc.sy=clamp(sc.sy+sc.zone*H*.5*dt,0,sc.max);}
+  /* ② 스와이프: 손을 휙 올리면 아래 내용, 휙 내리면 위 내용 (몸 크기 기준이라 멀리 서도 인식) */
+  sc.cool=Math.max(0,(sc.cool||0)-dt);const sw=IN.lm?SW(IN.lm):H*.15;
+  for(const h of IN.hands){if(!sc.cool&&Math.abs(h.vy)>sw*4&&Math.abs(h.vy)>Math.abs(h.vx)*1.6){sc.vel=-Math.sign(h.vy)*H*1.3;sc.cool=.6;sc.active=true;}}
+  if(sc.vel){sc.active=true;sc.sy=clamp(sc.sy+sc.vel*dt,0,sc.max);sc.vel*=Math.pow(.04,dt);if(Math.abs(sc.vel)<20)sc.vel=0;}}
+function clickScroll(sc,x,y){return false;for(const[b,d]of[[sc.up,-1],[sc.down,1]])if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){sc.sy=clamp(sc.sy+d*H*.45,0,sc.max);return true;}return false;}
+function drawScroll(sc,header){if(sc.sy>0){ctx.fillStyle='#283680';ctx.fillRect(0,0,W,sc.y0-4);}header();
   if(!document.fullscreenElement&&document.documentElement.requestFullscreen){rr(W-80,14,66,52,14);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fill();txt('⛶',W-47,40,30,'#fff','center',false);}
   if(sc.max<=0)return;
-  if(!sc.arrows){const ty=sc.y0,th=H-ty-10,vis=H/(H+sc.max);rr(W-8,ty+(th-th*vis)*(sc.sy/sc.max),5,th*vis,3);ctx.fillStyle='rgba(255,255,255,.6)';ctx.fill();return;}
-  scrollBtns(sc);
-  for(const[b,l,act]of[[sc.up,'▲',sc.sy>0],[sc.down,'▼',sc.sy<sc.max]]){ctx.globalAlpha=act?1:.3;rr(b.x,b.y,b.w,b.h,22);ctx.fillStyle='rgba(0,0,0,.55)';ctx.fill();ctx.lineWidth=b.t>0?7:3;ctx.strokeStyle=b.t>0?'#ffe066':'#fff';ctx.stroke();txt(l,b.x+b.w/2,b.y+b.h/2,42);ctx.globalAlpha=1;}
-  const ty=sc.up.y+sc.up.h+12,th=sc.down.y-12-ty,vis=H/(H+sc.max);rr(W-60,ty,8,th,4);ctx.fillStyle='rgba(255,255,255,.2)';ctx.fill();
-  rr(W-60,ty+(th-th*vis)*(sc.sy/sc.max),8,th*vis,4);ctx.fillStyle='#fff';ctx.fill();}
+  const ty=sc.y0,th=H-ty-10,vis=H/(H+sc.max);rr(W-8,ty+(th-th*vis)*(sc.sy/sc.max),5,th*vis,3);ctx.fillStyle='rgba(255,255,255,.6)';ctx.fill();
+  if(IN.mode!=='cam')return;
+  if(sc.sy<sc.max){const y=H*.84,g=ctx.createLinearGradient(0,y,0,H);g.addColorStop(0,'rgba(255,224,102,0)');g.addColorStop(1,sc.zone===1?'rgba(255,224,102,.75)':'rgba(255,224,102,.35)');
+    ctx.fillStyle=g;ctx.fillRect(0,y,W,H-y);txt('▼ 여기에 손을 대면 내려가요',W/2,H-26,S()*.038,'#fff');}
+  if(sc.sy>0)txt(sc.zone===-1?'▲ 올라가는 중':'▲ 손을 머리 위로 = 올라가요',W/2,head().sy,S()*.03,sc.zone===-1?'#ffe066':'#fff');}
 function Menu(){
   const btns=CATS.map((c,i)=>Btn(c.title,()=>{curCat=i;go(CatMenu(i));},c.color,c.emoji));
   const vb=Btn('',nextView,'#334155');const sc=Scroller();
   return{sc,update(dt){grid(btns,Math.max(H*.25,head().y0),sc);updScroll(sc,dt);vb.x=14;vb.y=14;vb.w=Math.min(250,W*.42);vb.h=52;vb.label=VIEWS.find(v=>v[0]===VIEW)[1];
-      updBtns([...(IN.mode==='cam'?[vb]:[]),...btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<H)],dt);},
+      if(sc.active)btns.forEach(b=>b.t=0);else updBtns([...(IN.mode==='cam'?[vb]:[]),...btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<(sc.max>0?H*.84:H))],dt);},
     click(x,y){if(IN.mode==='cam'&&x>vb.x&&x<vb.x+vb.w&&y>vb.y&&y<vb.y+vb.h){nextView();return;}if(!clickScroll(sc,x,y))clickBtns(btns,x,y);},
     draw(){btns.forEach(drawBtn);CATS.forEach((c,i)=>txt(`게임 ${c.games.length}개`,btns[i].x+btns[i].w/2,btns[i].y+22,16,'#fff','center',true,800));
       drawScroll(sc,()=>{const h=head();txt('🌱 쑥쑥 무브',W/2,h.ty,S()*.085,'#fff');
@@ -221,15 +223,15 @@ function CatMenu(ci){
   const back=Btn('← 뒤로',()=>go(Menu()),'#334155');
   const sc=Scroller();
   return{sc,back:()=>go(Menu()),update(dt){toast=Math.max(0,toast-dt);back.x=16;back.y=16;back.w=Math.min(180,W*.3);back.h=64;
-      grid(btns,head().y0,sc);updScroll(sc,dt);updBtns([back,...btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<H)],dt);},
+      grid(btns,head().y0,sc);updScroll(sc,dt);if(sc.active)btns.forEach(b=>b.t=0);else updBtns([back,...btns.filter(b=>b.y+b.h*.5>sc.y0&&b.y+b.h*.5<(sc.max>0?H*.84:H))],dt);},
     click(x,y){if(clickScroll(sc,x,y))return;if(y<sc.y0){clickBtns([back],x,y);return;}clickBtns(btns,x,y);},
     draw(){btns.forEach(drawBtn);
       C.games.forEach((g,i)=>{const b=btns[i],best=getBest(g.title);
         if(g.cam)txt('📷 카메라 전용',b.x+b.w/2,b.y+22,15,'#fff','center',true,800);
         else if(best)txt('최고 '+best,b.x+b.w/2,b.y+22,16,'#fff','center',true,800);});
       drawScroll(sc,()=>{const h=head();txt(C.emoji+' '+C.title,W/2,h.ty,h.ts,'#fff');
-        const tip=IN.mode==='cam'?(sc.max>0?'손을 휙 올리면 아래로 · ▲▼에 손 올려도 스크롤':'두 손 머리 위로 3초 = 뒤로'):(sc.max>0?'위아래로 밀면 더 보여요 👆':'');
-        if(tip)txt(tip,W/2,h.sy,S()*.032,'#ffe066');drawBtn(back);});
+        const tip=IN.mode==='cam'?(sc.max>0?'아래 노란 띠에 손을 대면 더 보여요':'두 손 머리 위로 3초 = 뒤로'):(sc.max>0?'위아래로 밀면 더 보여요 👆':'');
+        if(tip&&!(IN.mode==='cam'&&sc.sy>0))txt(tip,W/2,h.sy,S()*.032,'#ffe066');drawBtn(back);});
       if(toast)txt('이 게임은 카메라 모드에서만 돼요 📷',W/2,H*.93,S()*.04,'#ffe066');}};
 }
 function Result(title,score,again,extra=''){
