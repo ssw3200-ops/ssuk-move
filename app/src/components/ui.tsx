@@ -33,15 +33,26 @@ export function ItemView({ item, size }: { item: Item; size: number }) {
 }
 
 /* ---------- 손 움직임/포인터로 누르는 버튼 (게이지 충전) ---------- */
-export function MotionButton(props: { onActivate: () => void; fill?: number; className?: string; children: ReactNode; disabled?: boolean; style?: any }) {
-  const { onActivate, fill = 1.6, className = '', children, disabled, style } = props
+export function MotionButton(props: { onActivate: () => void; fill?: number; className?: string; children: ReactNode; disabled?: boolean; cameraTarget?: string; style?: any }) {
+  const { onActivate, fill = 1.6, className = '', children, disabled, cameraTarget, style } = props
   const ref = useRef<HTMLDivElement>(null)
   const ch = useRef(new Charger(1.2))
   const [g, setG] = useState(0)
   const [hot, setHot] = useState(false)
   useFrame((dt) => {
-    if (disabled || !ref.current) return
-    const fire = ch.current.step(engine.activity(ref.current.getBoundingClientRect()), dt, fill)
+    if (!ref.current) return
+    if (disabled) {
+      ch.current.v = 0
+      ch.current.hot = false
+      setG(0)
+      setHot(false)
+      return
+    }
+    const target = cameraTarget ? ref.current.querySelector(cameraTarget) : ref.current
+    if (!target) return
+    const rect = target.getBoundingClientRect()
+    const activity = cameraTarget ? engine.camActivity(rect) : engine.activity(rect)
+    const fire = ch.current.step(activity, dt, fill)
     const nv = Math.round(ch.current.v * 40) / 40
     if (nv !== g) setG(nv)
     if (ch.current.hot !== hot) {

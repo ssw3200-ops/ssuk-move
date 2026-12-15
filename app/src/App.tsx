@@ -92,17 +92,17 @@ export default function App() {
             <div className="home">
               <div className="hhead">
                 <div className="hlogo"><span>🌱</span>쑥쑥 무브</div>
-                <div className="hhint">{cam === 'on' ? '👋 하고 싶은 채널 앞에서 손을 흔들어요' : '👆 하고 싶은 채널을 눌러요'}</div>
+                <div className="hhint">{cam === 'on' ? '👋 하고 싶은 채널 그림 위에서 손을 흔들어요' : '👆 하고 싶은 채널을 눌러요'}</div>
                 <div className="hset">{LABELS.topic[settings.topic]} · {LABELS.difficulty[settings.difficulty]}</div>
               </div>
               <div className="grid">
                 {GAMES.map((g) => (
-                  <MotionButton key={g.id} className="ch" fill={1.7} onActivate={() => setScreen({ name: 'game', id: g.id, run: Date.now() })}>
+                  <MotionButton key={g.id} className="ch" fill={2.1} cameraTarget=".scr" disabled={modal} onActivate={() => setScreen({ name: 'game', id: g.id, run: Date.now() })}>
                     <div className="scr" style={{ background: g.bg }}><span>{g.emoji}</span></div>
                     <div className="lbl">{g.title}<small>{g.sub}</small></div>
                   </MotionButton>
                 ))}
-                <MotionButton className="ch classic" fill={1.7} onActivate={() => { location.href = './classic/' }}>
+                <MotionButton className="ch classic" fill={2.1} cameraTarget=".scr" disabled={modal} onActivate={() => { location.href = './classic/' }}>
                   <div className="scr" style={{ background: 'linear-gradient(160deg,#EEF2F6,#CBD5E1)' }}><span>🕹️</span></div>
                   <div className="lbl">예전 게임 20종<small>클래식</small></div>
                 </MotionButton>
