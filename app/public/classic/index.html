@@ -35,7 +35,7 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 <canvas id="c"></canvas>
 <video id="v" playsinline muted style="display:none"></video>
 <div id="start">
-  <h1>🌱 쑥쑥 무브</h1>
+  <h1 id="startTitle">🌱 쑥쑥 무브</h1>
   <p>카메라가 온몸을 인식하는 우리집 운동 게임</p>
   <div id="facing"><button data-f="user" class="on">🤳 앞 카메라</button><button data-f="environment">📷 뒤 카메라</button></div>
   <button id="camBtn">📷 카메라로 시작 (전신 인식)</button>
@@ -53,6 +53,8 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d'),video=$('v');
+const requestedGame=new URLSearchParams(location.search).get('game');
+const embedded=window.parent!==window&&Boolean(requestedGame);
 let W=0,H=0,DPR=1;
 /* 화면이 낮으면(가로 폰) 540px 높이 기준으로 그린 뒤 축소 → 가로/세로 어디서나 같은 배치 */
 let K=1;
@@ -61,7 +63,7 @@ function resize(){DPR=Math.min(2,devicePixelRatio||1);const vw=innerWidth,vh=inn
   cv.style.width=vw+'px';cv.style.height=vh+'px';cv.width=Math.round(vw*DPR);cv.height=Math.round(vh*DPR);ctx.setTransform(DPR*K,0,0,DPR*K,0,0);}
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,250));
 if(window.visualViewport)visualViewport.addEventListener('resize',resize);resize();
-function goFull(){try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{});else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen();}catch(e){}}
+function goFull(){if(embedded)return;try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{});else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen();}catch(e){}}
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)], clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const S=()=>Math.min(W,H);
 const TOP=(f,px)=>W<640?Math.max(H*f,px):H*f;
@@ -113,7 +115,7 @@ cv.addEventListener('pointerdown',e=>{const x=PX(e),y=PY(e);mouse.x=x;mouse.y=y;
   if(scene&&scene.click)scene.click(x,y);
   if(scene&&scene.isGame&&x<150&&y<70)goMenu();});
 addEventListener('keydown',e=>{
-  if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();}
+  if(!embedded&&(e.key==='f'||e.key==='F')){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();}
   if(e.key==='Escape'&&scene&&scene.back)scene.back();});
 
 /* ---------- 그리기 도구 ---------- */
@@ -139,7 +141,12 @@ function Btn(label,cb,color='#3ee07a',emoji=''){return{label,cb,color,emoji,t:0,
 function updBtns(btns,dt){if(IN.mode!=='cam')return false;for(const b of btns){const on=IN.hands.some(h=>h.x>b.x&&h.x<b.x+b.w&&h.y>b.y&&h.y<b.y+b.h);
   b.t=on?b.t+dt:Math.max(0,b.t-dt*2);if(b.t>=1.5){b.t=0;beep(880,.15);b.cb();return true;}}return false;}
 function clickBtns(btns,x,y){for(const b of btns)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){beep(880,.15);b.cb();return;}}
-function drawBtn(b){const hov=b.t>0;ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowOffsetY=8;rr(b.x,b.y,b.w,b.h,26);ctx.fillStyle=b.color;ctx.fill();ctx.restore();
+function drawBtn(b){const hov=b.t>0;ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowOffsetY=8;rr(b.x,b.y,b.w,b.h,26);
+  ctx.fillStyle=b.color;ctx.fill();ctx.restore();
+  rr(b.x,b.y,b.w,b.h,26);
+  const shine=ctx.createLinearGradient(b.x,b.y,b.x,b.y+b.h);
+  shine.addColorStop(0,'#ffffff59');shine.addColorStop(.5,'#ffffff00');shine.addColorStop(1,'#140f3a40');
+  ctx.fillStyle=shine;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#ffffff80';ctx.stroke();
   if(hov){ctx.lineWidth=6;ctx.strokeStyle='#fff';rr(b.x,b.y,b.w,b.h,26);ctx.stroke();}
   if(b.emoji){if(/^[가-힣ㄱ-ㅎA-Za-z]+$/.test(b.emoji))txt(b.emoji,b.x+b.w/2,b.y+b.h*.4,Math.min(b.w,b.h)*.4);else emo(b.emoji,b.x+b.w/2,b.y+b.h*.4,Math.min(b.w,b.h)*.42);txt(b.label,b.x+b.w/2,b.y+b.h*.8,Math.min(b.w*.13,b.h*.13));}
   else txt(b.label,b.x+b.w/2,b.y+b.h/2,Math.min(b.h*.35,b.w*.12));
@@ -150,7 +157,12 @@ function setBest(k,v){try{localStorage.setItem('ssuk_'+k,v);}catch(e){}}
 /* ---------- 장면 ---------- */
 let scene=null,backT=0,curCat=0;
 function go(s){if(s.isGame&&!s.back)s.back=goMenu;scene=s;backT=0;trails=[[],[]];}
-function goMenu(){go(CatMenu(curCat));}
+function goMenu(){
+  if(embedded){
+    video.srcObject?.getTracks().forEach(track=>track.stop());
+    window.parent.postMessage('ssuk-classic-home',location.origin);
+  }else go(CatMenu(curCat));
+}
 const CATS=[
   {title:'운동 게임',emoji:'🏃',color:'#ff7a45',games:[
     {title:'과일 닌자',emoji:'🍉',color:'#ff7a45',make:()=>FruitGame()},
@@ -177,6 +189,18 @@ const CATS=[
     {title:'색깔 찾기',emoji:'🎨',color:'#a855f7',make:()=>Quiz('색깔 찾기',colorQ)},
     {title:'모양 찾기',emoji:'🔺',color:'#14b8a6',make:()=>Quiz('모양 찾기',shapeQ)}]},
 ];
+const selectedGame=CATS.flatMap(category=>category.games).find(game=>game.title===requestedGame);
+if(selectedGame){
+  $('startTitle').textContent=selectedGame.emoji+' '+selectedGame.title;
+  if(embedded)$('start').querySelector('p').textContent='어떻게 플레이할까요?';
+  if(selectedGame.cam){
+    $('mouseBtn').hidden=true;
+    $('msg').textContent='이 게임은 카메라가 필요해요.';
+  }
+}
+function launchGame(){
+  go(selectedGame?selectedGame.make():Menu());
+}
 function grid(btns,y0,sc){const n=btns.length,land=W>H*1.2,cols=land?(n<=4?n:Math.ceil(n/2)):2,rows=Math.ceil(n/cols),gap=S()*.035;
   const lay=side=>{let bw=(W*.92-side-gap*(cols-1))/cols,bh=Math.min(bw*1.05,Math.max((H-y0-16-gap*(rows-1))/rows,150));bw=Math.min(bw,bh*1.3);
     return{bw,bh,side,ov:y0+rows*(bh+gap)-gap+16-H};};
@@ -637,7 +661,13 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000)||.016;last=now;
   if(IN.mode==='mouse'){updateHands([{x:mouse.x,y:mouse.y,ok:mouse.x>-900}],now);
     const d=Math.hypot(mouse.x-lastMouse.x,mouse.y-lastMouse.y)/H/dt;IN.moveRate=IN.moveRate*.85+d*.15;lastMouse.x=mouse.x;lastMouse.y=mouse.y;IN.bodyX=mouse.x>-900?mouse.x:null;}
   trails=trails.map(t=>(t||[]).filter(p=>now-p.t<250));
-  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2b3a8c');bg.addColorStop(1,'#120f33');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,0,W,H);
+  bg.addColorStop(0,'#303575');bg.addColorStop(.55,'#242253');bg.addColorStop(1,'#14112d');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  if(selectedGame){
+    const glow=ctx.createRadialGradient(W*.76,H*.18,0,W*.76,H*.18,Math.max(W,H)*.7);
+    glow.addColorStop(0,selectedGame.color+'55');glow.addColorStop(1,selectedGame.color+'00');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+  }
   if(IN.mode==='cam'&&video.readyState>=2&&VIEW!=='off')drawCam();
   if(scene){scene.update(dt);if(scene.draw)scene.draw(dt);}
   if(IN.mode==='cam'&&IN.lm){const P=IN.lm;ctx.strokeStyle='rgba(120,220,255,.75)';ctx.lineWidth=6;ctx.lineCap='round';
@@ -655,6 +685,7 @@ function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0
 async function camLoop(){if(video.readyState>=2){try{await pose.send({image:video});}catch(e){}}requestAnimationFrame(camLoop);}
 $('camBtn').onclick=async()=>{const msg=$('msg');unlockSpeech();goFull();try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();}catch(e){}
   if(typeof Pose==='undefined'){msg.textContent='인식 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';return;}
+  $('camBtn').disabled=true;$('mouseBtn').disabled=true;
   try{msg.textContent='카메라 켜는 중…';if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no-media');
     const st=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:{ideal:facing}},audio:false});
     video.srcObject=st;await video.play();keepAwake();
@@ -662,9 +693,9 @@ $('camBtn').onclick=async()=>{const msg=$('msg');unlockSpeech();goFull();try{AC=
     pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${f}`});
     pose.setOptions({modelComplexity:MOBILE?0:1,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});
     pose.onResults(onPose);await pose.initialize();
-    IN.mode='cam';$('start').style.display='none';go(Menu());camLoop();resize();
-  }catch(e){msg.textContent=(location.protocol!=='https:'&&location.hostname!=='localhost')?'카메라는 https 주소에서만 켜져요. GitHub Pages 주소로 열어 주세요.':'카메라를 켤 수 없어요 ('+(e.name||e.message)+'). 브라우저 카메라 권한을 허용해 주세요.';}};
-$('mouseBtn').onclick=()=>{unlockSpeech();goFull();try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();}catch(e){}IN.mode='mouse';$('start').style.display='none';go(Menu());};
+    IN.mode='cam';$('start').style.display='none';launchGame();camLoop();resize();
+  }catch(e){video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;msg.textContent=(location.protocol!=='https:'&&location.hostname!=='localhost')?'카메라는 https 주소에서만 켜져요. GitHub Pages 주소로 열어 주세요.':'카메라를 켤 수 없어요 ('+(e.name||e.message)+'). 브라우저 카메라 권한을 허용해 주세요.';}finally{$('camBtn').disabled=false;$('mouseBtn').disabled=false;}};
+$('mouseBtn').onclick=()=>{if(selectedGame?.cam)return;unlockSpeech();goFull();try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();}catch(e){}IN.mode='mouse';$('start').style.display='none';launchGame();};
 if(MOBILE){$('phone').style.display='block';$('mouseBtn').textContent='👆 터치로 해보기';}
 requestAnimationFrame(frame);
 </script>

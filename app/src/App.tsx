@@ -3,11 +3,12 @@ import { engine } from './core/motion'
 import { sound } from './core/sound'
 import { loadSettings, saveSettings, Settings, LABELS } from './core/settings'
 import { GAMES } from './games/registry'
+import { CATEGORIES, CLASSIC_GAMES, MODERN_CATEGORIES, type Category } from './games/categories'
 import { Dock } from './components/Dock'
 import { ParentModal } from './components/ParentModal'
 import { MotionButton } from './components/ui'
 
-type Screen = { name: 'start' } | { name: 'home' } | { name: 'game'; id: string; run: number }
+type Screen = { name: 'start' } | { name: 'home' } | { name: 'game'; id: string; run: number } | { name: 'classic'; title: string; resumeCamera: boolean }
 
 function goFullscreen() {
   try {
@@ -19,6 +20,8 @@ function goFullscreen() {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'start' })
+  const [category, setCategory] = useState<Category>('move')
+  const frameRef = useRef<HTMLIFrameElement>(null)
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [cam, setCam] = useState<'off' | 'loading' | 'on' | 'denied'>('off')
   const [modal, setModal] = useState(false)
@@ -38,8 +41,7 @@ export default function App() {
   const startCam = async () => {
     setCam('loading')
     try {
-      await engine.start(videoRef.current!, canvasRef.current!)
-      setCam('on')
+      if (await engine.start(videoRef.current!, canvasRef.current!)) setCam('on')
     } catch (e) {
       setCam('denied')
     }
@@ -67,7 +69,29 @@ export default function App() {
   }
 
   const game = screen.name === 'game' ? GAMES.find((g) => g.id === screen.id) : null
-  const home = () => { speechSynthesis?.cancel?.(); setScreen({ name: 'home' }) }
+  const selectedCategory = CATEGORIES.find((entry) => entry.id === category)!
+  const home = () => { window.speechSynthesis?.cancel(); setScreen({ name: 'home' }) }
+  const openClassic = (title: string) => {
+    engine.stop()
+    setScreen({ name: 'classic', title, resumeCamera: cam === 'on' || cam === 'loading' })
+    setCam(cam === 'denied' ? 'denied' : 'off')
+  }
+
+  const resumeCamera = screen.name === 'classic' && screen.resumeCamera
+  const closeClassic = () => {
+    home()
+    if (resumeCamera) requestAnimationFrame(() => { void startCam() })
+  }
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin === location.origin && event.source === frameRef.current?.contentWindow && event.data === 'ssuk-classic-home') {
+        closeClassic()
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [resumeCamera])
 
   return (
     <div className="app" onPointerMove={(e) => onPtr(e, 'move')} onPointerDown={(e) => onPtr(e, 'down')} onPointerUp={(e) => onPtr(e, 'up')} onPointerLeave={(e) => onPtr(e, 'leave')} onPointerCancel={(e) => onPtr(e, 'leave')}>
@@ -86,8 +110,13 @@ export default function App() {
             <span>📷 카메라 허용을 눌러 주세요</span>
           </div>
         </div>
+      ) : screen.name === 'classic' ? (
+        <section className="classic-player">
+          <header><button type="button" onClick={closeClassic}>← 게임 목록</button><strong>{screen.title}</strong></header>
+          <iframe ref={frameRef} title={screen.title} src={`./classic/?game=${encodeURIComponent(screen.title)}`} allow="camera" />
+        </section>
       ) : (
-        <div className="safe">
+        <div className="safe" data-game={game?.id}>
           {screen.name === 'home' && (
             <div className="home">
               <div className="hhead">
@@ -95,26 +124,36 @@ export default function App() {
                 <div className="hhint">{cam === 'on' ? '👋 하고 싶은 채널 그림 위에서 손을 흔들어요' : '👆 하고 싶은 채널을 눌러요'}</div>
                 <div className="hset">{LABELS.topic[settings.topic]} · {LABELS.difficulty[settings.difficulty]}</div>
               </div>
-              <div className="grid">
-                {GAMES.map((g) => (
+              <nav className="categories" aria-label="게임 카테고리">
+                {CATEGORIES.map((entry) => (
+                  <MotionButton key={entry.id} className="category" style={{ '--category': entry.color }}
+                    pressed={entry.id === category} fill={2.1} cameraTarget=".category-label" disabled={modal || entry.id === category}
+                    onActivate={() => setCategory(entry.id)}>
+                    <span className="category-label"><span aria-hidden="true">{entry.emoji}</span> {entry.title}</span>
+                  </MotionButton>
+                ))}
+              </nav>
+              <div className="grid" aria-label={`${selectedCategory.title} 게임`} style={{ '--category': selectedCategory.color } as React.CSSProperties}>
+                {GAMES.filter((g) => MODERN_CATEGORIES[g.id] === category).map((g) => (
                   <MotionButton key={g.id} className="ch" fill={2.1} cameraTarget=".scr" disabled={modal} onActivate={() => setScreen({ name: 'game', id: g.id, run: Date.now() })}>
-                    <div className="scr" style={{ background: g.bg }}><span>{g.emoji}</span></div>
+                    <div className="scr" style={{ '--art': g.bg } as React.CSSProperties}><span aria-hidden="true">{g.emoji}</span></div>
                     <div className="lbl">{g.title}<small>{g.sub}</small></div>
                   </MotionButton>
                 ))}
-                <MotionButton className="ch classic" fill={2.1} cameraTarget=".scr" disabled={modal} onActivate={() => { location.href = './classic/' }}>
-                  <div className="scr" style={{ background: 'linear-gradient(160deg,#EEF2F6,#CBD5E1)' }}><span>🕹️</span></div>
-                  <div className="lbl">예전 게임 20종<small>클래식</small></div>
-                </MotionButton>
-                <div className="ch empty"><div className="scr" /><div className="lbl">곧 만나요</div></div>
+                {CLASSIC_GAMES[category].map((g) => (
+                  <MotionButton key={g.title} className="ch" fill={2.1} cameraTarget=".scr" disabled={modal} onActivate={() => openClassic(g.title)}>
+                    <div className="scr" style={{ '--art': `linear-gradient(155deg, #fff, ${g.color}9c)` } as React.CSSProperties}><span aria-hidden="true">{g.emoji}</span></div>
+                    <div className="lbl">{g.title}{g.cameraOnly && <small>카메라 필요</small>}</div>
+                  </MotionButton>
+                ))}
               </div>
             </div>
           )}
-          {game && <game.C key={(screen as any).run} settings={settings} onHome={home} onRetry={() => setScreen({ name: 'game', id: game.id, run: Date.now() })} />}
+          {game && <game.C key={screen.name === 'game' ? screen.run : undefined} settings={settings} onHome={home} onRetry={() => setScreen({ name: 'game', id: game.id, run: Date.now() })} />}
           <Dock onHome={home} muted={settings.muted} onMute={() => set({ muted: !settings.muted })} mirror={settings.mirror} onMirror={() => set({ mirror: !settings.mirror })} onParent={() => setModal(true)} cam={cam} />
         </div>
       )}
-      {cam === 'denied' && screen.name !== 'start' && !modal && <div className="toast">카메라를 쓸 수 없어 터치 모드로 해요 · 부모 설정에서 다시 켤 수 있어요</div>}
+      {cam === 'denied' && (screen.name === 'home' || screen.name === 'game') && !modal && <div className="toast">카메라를 쓸 수 없어 터치 모드로 해요 · 부모 설정에서 다시 켤 수 있어요</div>}
       {modal && <ParentModal s={settings} set={set} onClose={() => setModal(false)} onRetryCam={startCam} cam={cam} />}
     </div>
   )

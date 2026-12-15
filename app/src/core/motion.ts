@@ -30,6 +30,7 @@ class MotionEngine {
   level = 0
   listeners = new Set<(dt: number, now: number) => void>()
   pointer = { x: -1, y: -1, down: false, type: 'mouse', inside: false }
+  private cameraRequest = 0
   private last = performance.now()
 
   constructor() {
@@ -42,16 +43,46 @@ class MotionEngine {
   }
 
   async start(video: HTMLVideoElement, overlay: HTMLCanvasElement) {
+    this.stop()
+    const request = this.cameraRequest
     this.video = video
     this.overlay = overlay
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-media')
-    const st = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
       audio: false,
+    }).catch((error) => {
+      if (request === this.cameraRequest) throw error
+      return null
     })
-    video.srcObject = st
-    await video.play()
+    if (!stream) return false
+    if (request !== this.cameraRequest) {
+      stream.getTracks().forEach((track) => track.stop())
+      return false
+    }
+    video.srcObject = stream
+    try {
+      await video.play()
+    } catch (error) {
+      if (request !== this.cameraRequest) return false
+      this.stop()
+      throw error
+    }
+    if (request !== this.cameraRequest) return false
     this.camOn = true
+    return true
+  }
+
+  stop() {
+    this.cameraRequest++
+    this.camOn = false
+    const stream = this.video?.srcObject as MediaStream | null
+    stream?.getTracks().forEach((track) => track.stop())
+    if (this.video) this.video.srcObject = null
+    this.prev = null
+    this.heat.fill(0)
+    this.level = 0
+    this.drawOverlay()
   }
 
   private loop = (now: number) => {

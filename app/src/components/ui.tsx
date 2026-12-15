@@ -33,8 +33,8 @@ export function ItemView({ item, size }: { item: Item; size: number }) {
 }
 
 /* ---------- 손 움직임/포인터로 누르는 버튼 (게이지 충전) ---------- */
-export function MotionButton(props: { onActivate: () => void; fill?: number; className?: string; children: ReactNode; disabled?: boolean; cameraTarget?: string; style?: any }) {
-  const { onActivate, fill = 1.6, className = '', children, disabled, cameraTarget, style } = props
+export function MotionButton(props: { onActivate: () => void; fill?: number; className?: string; children: ReactNode; disabled?: boolean; cameraTarget?: string; pressed?: boolean; style?: any }) {
+  const { onActivate, fill = 1.6, className = '', children, disabled, cameraTarget, pressed, style } = props
   const ref = useRef<HTMLDivElement>(null)
   const ch = useRef(new Charger(1.2))
   const [g, setG] = useState(0)
@@ -65,7 +65,14 @@ export function MotionButton(props: { onActivate: () => void; fill?: number; cla
     }
   })
   return (
-    <div ref={ref} className={`mb ${className} ${hot || g > 0.05 ? 'hot' : ''}`} style={{ ...style, ['--g' as any]: g }}
+    <div ref={ref} role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled || undefined} aria-pressed={pressed}
+      onKeyDown={(event) => {
+        if (!disabled && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault()
+          if (!event.repeat) { sound.select(); onActivate() }
+        }
+      }}
+      className={`mb ${className} ${hot || g > 0.05 ? 'hot' : ''}`} style={{ ...style, ['--g' as any]: g }}
       onClick={() => { if (disabled) return; sound.select(); onActivate() }}>
       {children}
       <div className="gauge"><i /></div>

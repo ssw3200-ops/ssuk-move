@@ -45,7 +45,6 @@ export function ParentModal({ s, set, onClose, onRetryCam, cam }: P) {
             </div>
             <div className="mlinks">
               {cam !== 'on' && <button className="mlink" onClick={onRetryCam}>📷 카메라 다시 켜기</button>}
-              <a className="mlink" href="./classic/">🕹️ 예전 버전(게임 20종)</a>
             </div>
           </div>
         </div>
