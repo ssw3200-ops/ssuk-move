@@ -13,9 +13,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js"></script>
+<script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head>
 <body>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
+<script>window.addEventListener("load",()=>{const b=window.KidsRank?.button(document.body,"move-0");if(b){b.style.position="fixed";b.style.right="12px";b.style.top="12px";b.style.zIndex="99"}})</script>
 </body>
 </html>

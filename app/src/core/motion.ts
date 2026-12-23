@@ -27,6 +27,7 @@ class MotionEngine {
   pix = 28
   onLevel = 0.1
   camOn = false
+  paused = false
   level = 0
   listeners = new Set<(dt: number, now: number) => void>()
   pointer = { x: -1, y: -1, down: false, type: 'mouse', inside: false }
@@ -235,6 +236,11 @@ export function useFrame(cb: (dt: number, now: number) => void) {
       engine.listeners.delete(f)
     }
   }, [])
+}
+
+/** 게임 진행용 프레임: 부모 설정이 열려 있으면 멈춘다 */
+export function useGameFrame(cb: (dt: number, now: number) => void) {
+  useFrame((dt, now) => { if (!engine.paused) cb(dt, now) })
 }
 
 export function useForce() {

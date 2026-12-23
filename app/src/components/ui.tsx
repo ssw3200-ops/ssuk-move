@@ -110,6 +110,12 @@ export function GameFrame(p: { title: string; emoji: string; prompt: ReactNode; 
 
 /* ---------- 결과 ---------- */
 export function ResultPanel({ title, stars, goal, extra, onRetry, onHome }: { title: string; stars: number; goal: number; extra?: string; onRetry: () => void; onHome: () => void }) {
+  // 온라인 랭킹에 등록된 게임이면 점수 전송
+  useEffect(() => {
+    const rank = (window as any).KidsRank
+    const g = rank?.games.find((x: any) => x.id.startsWith('move-') && x.title === title)
+    if (g) rank.send(g.id, stars)
+  }, [])
   const ratio = goal ? stars / goal : 1
   const big = ratio >= 0.8 ? 3 : ratio >= 0.45 ? 2 : 1
   const msg = big === 3 ? '최고예요! 🎉' : big === 2 ? '참 잘했어요! 😊' : '멋지게 해냈어요! 💪'

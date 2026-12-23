@@ -28,6 +28,15 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
+  useEffect(() => {
+    if (screen.name !== 'game') return
+    const i = GAMES.findIndex((g) => g.id === screen.id)
+    if (i >= 0) (window as any).KidsRank?.begin('move-' + i)
+  }, [screen])
+
+  // 부모 설정을 여는 동안 게임(제한 시간·움직임 판정)을 멈춤
+  useEffect(() => { engine.paused = modal }, [modal])
+
   // 설정을 엔진·사운드에 반영
   useEffect(() => {
     engine.setSens(settings.sensitivity)

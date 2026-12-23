@@ -1,6 +1,6 @@
 /* 1) 숫자·한글 방울 팡팡 — 떠오르는 방울 중 정답 방울 앞에서 손을 흔들면 팡! */
 import { useEffect, useRef, useState } from 'react'
-import { Charger, engine, stageRect, useForce, useFrame } from '../core/motion'
+import { Charger, engine, stageRect, useForce, useGameFrame } from '../core/motion'
 import { sound } from '../core/sound'
 import { Item, makeQuestion, Question, rnd, shuffle } from '../core/content'
 import type { GameProps } from '../core/settings'
@@ -52,7 +52,7 @@ export default function BubblePop({ settings, onHome, onRetry }: GameProps) {
     }
   }
 
-  useFrame((dt) => {
+  useGameFrame((dt) => {
     if (s.phase === 'done' || !stageRef.current) return
     const sr = stageRef.current.getBoundingClientRect()
     s.srH = sr.height

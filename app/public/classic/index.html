@@ -30,6 +30,7 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 #facing button.on{background:#fff;color:#1e1b4b;border-color:#ffe066!important}
 #msg{color:#ffe066;font-weight:700;min-height:1.6em}
 </style>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -198,7 +199,8 @@ if(selectedGame){
     $('msg').textContent='이 게임은 카메라가 필요해요.';
   }
 }
-function launchGame(){
+function rankStart(title){const g=window.KidsRank?.games.find(x=>x.id.startsWith('classic-')&&x.title===title);if(g)window.KidsRank.begin(g.id)}
+function launchGame(){if(selectedGame)rankStart(selectedGame.title);
   go(selectedGame?selectedGame.make():Menu());
 }
 function grid(btns,y0,sc){const n=btns.length,land=W>H*1.2,cols=land?(n<=4?n:Math.ceil(n/2)):2,rows=Math.ceil(n/cols),gap=S()*.035;
@@ -243,7 +245,7 @@ function Menu(){
 }
 function CatMenu(ci){
   const C=CATS[ci];let toast=0;
-  const btns=C.games.map(g=>Btn(g.title,()=>{if(g.cam&&IN.mode!=='cam'){toast=2;beep(200,.2);return;}go(g.make());},g.color,g.emoji));
+  const btns=C.games.map(g=>Btn(g.title,()=>{if(g.cam&&IN.mode!=='cam'){toast=2;beep(200,.2);return;}rankStart(g.title);go(g.make());},g.color,g.emoji));
   const back=Btn('← 뒤로',()=>go(Menu()),'#334155');
   const sc=Scroller();
   return{sc,back:()=>go(Menu()),update(dt){toast=Math.max(0,toast-dt);back.x=16;back.y=16;back.w=Math.min(180,W*.3);back.h=64;
@@ -258,9 +260,9 @@ function CatMenu(ci){
         if(tip&&!(IN.mode==='cam'&&sc.sy>0))txt(tip,W/2,h.sy,S()*.032,'#ffe066');drawBtn(back);});
       if(toast)txt('이 게임은 카메라 모드에서만 돼요 📷',W/2,H*.93,S()*.04,'#ffe066');}};
 }
-function Result(title,score,again,extra=''){
+function Result(title,score,again,extra=''){const rankGame=window.KidsRank?.games.find(x=>x.id.startsWith('classic-')&&x.title===title);if(rankGame)window.KidsRank.send(rankGame.id,Math.floor(score));
   const best=getBest(title),isNew=score>best;if(isNew)setBest(title,score);
-  const btns=[Btn('다시 하기',()=>go(again()),'#3ee07a','🔁'),Btn('목록',goMenu,'#5b6cff','🏠')];
+  const btns=[Btn('다시 하기',()=>{rankStart(title);go(again())},'#3ee07a','🔁'),Btn('목록',goMenu,'#5b6cff','🏠')];
   beep(isNew?1046:660,.3,'triangle',.2);
   return{update(dt){const bw=Math.min(W<640?W*.4:W*.3,H*.35),gap=S()*.05;btns.forEach((b,i)=>{b.w=bw;b.h=bw*.75;b.x=W/2-bw-gap/2+i*(bw+gap);b.y=H*.55;});updBtns(btns,dt);},
     click(x,y){clickBtns(btns,x,y);},
@@ -699,5 +701,5 @@ $('mouseBtn').onclick=()=>{if(selectedGame?.cam)return;unlockSpeech();goFull();t
 if(MOBILE){$('phone').style.display='block';$('mouseBtn').textContent='👆 터치로 해보기';}
 requestAnimationFrame(frame);
 </script>
-</body>
+<script>const rb=window.KidsRank?.button(document.body,"classic-0");if(rb){rb.style.position="fixed";rb.style.top="10px";rb.style.right="10px";rb.style.zIndex="99"}</script></body>
 </html>
