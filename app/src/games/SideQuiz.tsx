@@ -1,6 +1,6 @@
 /* 2) 좌우 몸 이동 퀴즈 — 정답 쪽으로 몸을 옮겨 움직이면 게이지가 차요 (양자택일 / OX) */
 import { useEffect, useRef, useState } from 'react'
-import { engine, stageRect, useForce, useFrame } from '../core/motion'
+import { engine, stageRect, useForce, useGameFrame } from '../core/motion'
 import { sound } from '../core/sound'
 import { makeSideQ, SideChoice, SideQ } from '../core/content'
 import type { GameProps } from '../core/settings'
@@ -50,7 +50,7 @@ export default function SideQuiz({ settings, onHome, onRetry }: GameProps) {
     }
   }
 
-  useFrame((dt) => {
+  useGameFrame((dt) => {
     if (s.phase === 'done' || !stageRef.current) return
     const sr = stageRef.current.getBoundingClientRect()
     s.srH = sr.height

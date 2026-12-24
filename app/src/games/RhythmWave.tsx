@@ -59,8 +59,18 @@ export default function RhythmWave({ settings, onHome, onRetry }: GameProps) {
   }
 
   const totalBeats = 4 + NOTES * every + 4
+  const pausedAt = useRef<number | null>(null)
   useFrame((dt) => {
     if (s.phase === 'done' || !stageRef.current) return
+    // 멈춘 시간만큼 박자를 뒤로 밀어 이어서 진행
+    if (engine.paused) { pausedAt.current ??= sound.now; return }
+    if (pausedAt.current != null) {
+      const gap = sound.now - pausedAt.current
+      pausedAt.current = null
+      s.start += gap
+      s.notes.forEach((n) => { n.t += gap })
+      s.pops.forEach((p) => { p.t += gap })
+    }
     const sr = stageRef.current.getBoundingClientRect()
     s.srH = sr.height
     s.srW = sr.width

@@ -1,6 +1,6 @@
 /* 5) 순서 기억하기 — 동물 패드가 반짝인 순서대로 손을 흔들어 따라 해요 */
 import { useEffect, useRef, useState } from 'react'
-import { Charger, engine, stageRect, useForce, useFrame } from '../core/motion'
+import { Charger, engine, stageRect, useForce, useGameFrame } from '../core/motion'
 import { sound } from '../core/sound'
 import type { GameProps } from '../core/settings'
 import { Burst, GameFrame, ResultPanel, timeLimitFor } from '../components/ui'
@@ -59,7 +59,7 @@ export default function SimonSays({ settings, onHome, onRetry }: GameProps) {
     }
   }
 
-  useFrame((dt) => {
+  useGameFrame((dt) => {
     if (s.phase === 'done' || !stageRef.current) return
     const sr = stageRef.current.getBoundingClientRect()
     if (s.time != null) {

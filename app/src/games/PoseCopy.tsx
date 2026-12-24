@@ -1,6 +1,6 @@
 /* 4) 동물·행동 포즈 따라 하기 — 동작 카드대로 해당 구역에서 충분히 움직이면 성공! */
 import { useEffect, useRef, useState } from 'react'
-import { engine, Rect, useForce, useFrame } from '../core/motion'
+import { engine, Rect, useForce, useGameFrame } from '../core/motion'
 import { sound } from '../core/sound'
 import { pick, shuffle } from '../core/content'
 import type { GameProps } from '../core/settings'
@@ -50,7 +50,7 @@ export default function PoseCopy({ settings, onHome, onRetry }: GameProps) {
   }
   useEffect(next, [])
 
-  useFrame((dt) => {
+  useGameFrame((dt) => {
     if (s.phase === 'done') return
     if (s.time != null) {
       s.time -= dt

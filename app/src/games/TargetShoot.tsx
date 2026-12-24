@@ -1,6 +1,6 @@
 /* 3) 색깔·도형 과녁 맞추기 — 말한 색깔/도형의 과녁 앞에서 손을 흔들어 맞혀요 */
 import { useEffect, useRef, useState } from 'react'
-import { Charger, engine, stageRect, useForce, useFrame } from '../core/motion'
+import { Charger, engine, stageRect, useForce, useGameFrame } from '../core/motion'
 import { sound } from '../core/sound'
 import { Item, makeTargetRound, TargetRound } from '../core/content'
 import type { GameProps } from '../core/settings'
@@ -58,7 +58,7 @@ export default function TargetShoot({ settings, onHome, onRetry }: GameProps) {
     }
   }
 
-  useFrame((dt) => {
+  useGameFrame((dt) => {
     if (s.phase === 'done' || !stageRef.current) return
     const sr = stageRef.current.getBoundingClientRect()
     s.srH = sr.height

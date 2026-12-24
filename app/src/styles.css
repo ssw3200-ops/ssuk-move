@@ -279,3 +279,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .stage:has(.bubble) { overflow: hidden; }
 .dock { position: relative; z-index: 4; }
 @keyframes fadeaway { 0%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* 상단 뒤로·홈 막대(auto-fullscreen.js, 52px)가 있을 때 게임 화면이 가려지지 않게 */
+body:has(#sea-game-nav) .safe, body:has(#sea-game-nav) .start { top: calc(52px + env(safe-area-inset-top, 0px) + 1vh); }
+body:has(#sea-game-nav) .classic-player { top: calc(52px + env(safe-area-inset-top, 0px)); }
